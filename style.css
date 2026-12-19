@@ -142,3 +142,100 @@ h2{font-size:1.16rem}.entry{gap:4px}.entry h3{font-size:1.08rem}.entry a{padding
 .tools td:first-child{font-size:1.1rem}
 .tools td:nth-child(2){color:var(--sub);font-size:.94rem}
 }
+
+/* Continuous reading */
+.popular a{color:var(--blue);font-weight:600}
+.popular a:hover{text-decoration:underline}
+.reader{display:grid;grid-template-columns:256px minmax(0,1fr);gap:clamp(32px,4.2vw,62px);align-items:start}
+#outline{position:sticky;top:16px;border-right:1px solid var(--rule);padding-right:18px;min-width:0;align-self:start}
+.otitle,#browse,.readtitle,.controls,.question,.endlinks,.printview,.chapter,.part>h2{display:flex;align-items:center}
+.otitle{font-weight:650;letter-spacing:.04em;font-size:1.08rem;gap:10px;height:42px}
+.otitle svg{color:var(--blue)}
+#browse{display:none}
+#chapters{max-height:calc(100vh - 78px);max-height:calc(100dvh - 78px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#dbe3ef transparent;padding-right:5px}
+.chapter{font-weight:650;color:#293e59;margin:15px 0 5px 9px;font-size:.91rem}
+#chapters a{display:flex;align-items:baseline;gap:10px;color:#56667b;padding:5px 9px;line-height:1.55;font-size:.90rem;border-radius:5px}
+#chapters a span{color:#7f8fa4;font:500 .77rem/1.4 ui-monospace,Consolas,monospace}
+#chapters a:hover{color:var(--blue);background:#f5f8fc}
+#chapters a[aria-current]{color:var(--blue);background:var(--tint);box-shadow:inset 3px 0 var(--blue);font-weight:600}
+#chapters a[aria-current] span{color:inherit}
+#chapters button{display:block;border-top:1px solid var(--rule);font-size:.89rem;color:var(--blue);width:100%;text-align:left;padding:12px 10px;margin-top:15px}
+.textcol{min-width:0}
+.readtitle{gap:13px;flex-wrap:wrap;margin:0 0 18px;min-height:42px}
+.readtitle h1,.readtitle h2{font-size:clamp(1.45rem,2.2vw,1.96rem);font-weight:700;letter-spacing:-.02em}
+.readtitle span,.savedhint{color:var(--muted);font-size:.92rem}
+.printview,.readtitle button{margin-left:auto;gap:6px;font-size:.92rem;color:var(--blue)}
+.printview svg{width:17px}
+.controls{gap:14px;justify-content:space-between;padding:0 0 18px;border-bottom:1px solid var(--rule)}
+.select{position:relative;color:#435876}
+.select:after{content:"";pointer-events:none;position:absolute;right:13px;top:40%;width:6px;height:6px;border:solid #526987;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+select{font:inherit;font-size:.93rem;appearance:none;background:white;border:1px solid #dce4ef;color:inherit;cursor:pointer;border-radius:7px;padding:5px 34px 5px 12px;min-width:150px}
+.part{margin-top:32px}
+.part>h2{font-size:1.04rem;font-weight:660;letter-spacing:.04em;color:var(--teal);gap:10px;margin-bottom:13px}
+.part>h2:before{content:"";width:22px;height:2px;background:currentColor}
+.part+.part{border-top:2px solid #d2deea;padding-top:28px}
+.answer{scroll-margin-top:25px;color:#293e56;font-size:1.04rem;line-height:1.9}
+.answer+.answer{margin-top:28px;border-top:1px solid var(--rule);padding-top:26px;scroll-margin-top:0}
+.question{justify-content:space-between;align-items:flex-start;gap:10px}
+.question h3{color:var(--ink);font-size:1.32rem;line-height:1.56;font-weight:650;letter-spacing:-.01em}
+.question h3 a{display:inline-block;font:650 .89rem/1.5 ui-monospace,Consolas,monospace;text-decoration:none;letter-spacing:.02em;vertical-align:.13em;margin-right:12px;color:var(--blue)}
+.question h3 a:hover{text-decoration:underline}
+.question h3:focus{outline:0}
+.question .bookmark{margin:-2px -5px 0 0}
+.answer p{margin:12px 0}
+.answer .tab{margin:15px 0}
+.answer .source{padding:8px 0 0;font-size:.9rem}
+.answer .source a{text-underline-offset:4px}
+.endlinks{border-top:1px solid var(--rule);padding-top:21px;margin-top:36px;justify-content:space-between;color:var(--blue)}
+@media(min-width:831px) and (max-width:1050px){
+.reader{grid-template-columns:224px minmax(0,1fr);gap:28px}
+#outline{padding-right:8px}
+#chapters a{font-size:.86rem;padding-inline:6px;gap:7px}
+.controls .kinds button{padding-inline:7px}
+}
+@media(max-width:830px){
+.reader{display:block}
+#outline{z-index:4;top:0;background:#fff;border:0;border-bottom:1px solid var(--rule);margin:0 0 19px;padding:0}
+#main{padding-top:9px}
+.otitle{display:none}
+#browse{display:flex;width:100%;height:48px;gap:9px;color:var(--blue);font-weight:600;font-size:.95rem}
+#browse:after{content:"";width:7px;height:7px;border:solid var(--blue);transform:rotate(45deg);border-width:0 1.5px 1.5px 0;margin:-4px 6px 0 1px}
+.opened #browse:after{transform:rotate(225deg);margin-top:3px}
+#current{font-weight:400;margin-left:auto;font-size:.88rem;color:var(--sub);max-width:65%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#chapters{display:none;position:absolute;top:100%;left:0;right:0;max-height:67vh;max-height:67dvh;box-shadow:0 14px 28px #132a5126;background:white;border:1px solid var(--rule);border-radius:0 0 12px 12px;padding:0 12px 10px}
+.opened #chapters{display:block}
+#chapters a{padding:8px 10px;font-size:.97rem}
+.answer{scroll-margin-top:65px}
+.answer+.answer{scroll-margin-top:45px}
+.readtitle{column-gap:10px;row-gap:3px;margin-bottom:14px}
+.question h3{font-size:1.16rem}
+.answer{font-size:1rem;line-height:1.85}
+.answer .tab{overflow-x:auto}
+.part{margin-top:24px}
+}
+@media(max-width:645px){
+.readtitle h1,.readtitle h2{font-size:1.35rem}
+.readtitle span,.printview{font-size:.84rem}
+.printview svg{display:none}
+.controls{display:block;padding-bottom:10px}
+.controls .kinds{margin-top:10px}
+.controls .kinds button{padding:5px 8px}
+.question h3 a{font-size:.81rem;margin-right:8px}
+.question{gap:5px}
+.answer td,.answer th{padding:8px 9px;font-size:.92rem}
+#nav a{font-size:.89rem}
+}
+@media print{
+header,#hero,#outline,.controls,.printview,.bookmark,.endlinks,footer{display:none}
+.reader{display:block}.wrap{width:auto}#main{padding:0}
+.question,.part h2{break-after:avoid}
+.eq,tr{break-inside:avoid}
+.answer .tab{overflow:visible}table,.tab.wide table{min-width:0}
+}
+@media(min-width:831px){.part>.answer:first-of-type{scroll-margin-top:59px}}
+@media(max-width:450px){
+.readtitle{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+.readtitle h1,.readtitle h2{grid-column:1/-1}
+.readtitle .printview{justify-self:end}
+#nav a{font-size:.85rem}
+}

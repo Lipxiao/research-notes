@@ -50,85 +50,172 @@ const summaries=[
 ];
 const notes=library.notes, kinds=['全部',...types], list=order=>order.map(i=>notes[i-1]);
 notes.forEach((n,i)=>n.summary=summaries[i]);
-const ordered=list([2,1,7,4,15,3,5,6,8,9,10,11,12,13,14,16]);
 const groups=[['表征与架构',[1,2,3]],['训练与推理',[4,5,6]],['训练量与采样',[7,8,9,10,11]],['损失函数与梯度',[12,13]],['结构评估与选样',[14,15,16]]];
 let marks=new Set(),timer;
 try {marks=new Set(JSON.parse(localStorage.getItem('research.saved')||'[]'))}catch{}
 const $s=$('search'),main=$('main');
 const mark=n=>'<button data-mark="'+n.id+'" class="bookmark" title="'+(marks.has(n.id)?'取消收藏':'收藏笔记')+'" aria-pressed="'+marks.has(n.id)+'" aria-label="'+(marks.has(n.id)?'取消收藏':'收藏')+esc(n.title)+'">'+icon('mark')+'</button>';
-const entry=n=>'<div class="entry"><a href="#'+n.id+'"><div class="meta"><span class="topic c'+n.t+'">'+cats[n.t]+'</span><em>·</em>'+n.kind+'</div><h3>'+n.title+'</h3><p>'+n.summary+'</p></a>'+mark(n)+'</div>';
-const mainNav=key=>document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+key?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+const mainNav=key=>document.querySelectorAll('#nav a').forEach(a=>a.hash==='#'+key?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 const norm=v=>v.toLowerCase().replace(/[\s\-–_]/g,'').replaceAll('alphafold3','af3');
-let state={topic:-1,kind:0,query:''};
-function index(){
- const {topic:t,kind:k,query:q}=state;
- const words=q.trim().split(/\s+/).map(norm).filter(Boolean);
- const found=ordered.filter(n=>(t<0||t===n.t)&&(!k||kinds[k]===n.kind)&&words.every(w=>norm([n.title,n.words,n.summary,n.search,n.kind,cats[n.t]].join(' ')).includes(w)));
- const side=['全部笔记',...cats].map((label,i)=>'<button data-cat="'+(i-1)+'" aria-pressed="'+(t===i-1)+'">'+icon(i?icons[i-1]:'home')+label+'<span>'+(i?notes.filter(n=>n.t===i-1).length:notes.length)+'</span></button>').join('');
- const filters=kinds.map((v,i)=>'<button data-kind="'+i+'" aria-pressed="'+(k===i)+'">'+v+'</button>').join('');
- main.innerHTML='<div class="columns"><aside class="topics"><h2>主题分类</h2><div class="topiclist">'+side+'</div><div class="sidefoot"><a href="#reading">'+icon('book')+'OpenDDE 专题</a><a href="'+library.url+'" target="_blank" rel="noopener">'+icon('doc')+'阅读完整文档</a></div></aside><section class="results"><div class="heading"><h2>'+(q?'搜索结果':t<0?'笔记索引':cats[t])+'<small aria-live="polite">'+found.length+' 篇</small></h2><div class="kinds">'+filters+'</div></div>'+(found.map(entry).join('')||'<div class="empty">没有符合条件的笔记。<button data-reset>清除筛选</button></div>')+'</section></div>';
+const shortNames=[
+ 'ESMC、ESM2 与 ESM3','OpenDDE 和 AF3 的区别','Pair 表征与训练量',
+ '训练与推理的输入输出','加噪与坐标恢复','表位、骨架与序列设计',
+ 'Figure 4 · Scaling Law','Crop Size 与 token 数','全局 Batch Size','梯度累积','Epoch 与数据覆盖率',
+ 'Huber Loss 的应用','损失函数与梯度方向',
+ '结构预测与实验命中率','BoltzGen 多样性选择','CDR 突变的多样性'
+];
+notes.forEach((n,i)=>{n.short=shortNames[i];n.num=String(i+1).padStart(2,'0')});
+const defaults={topic:-1,kind:0,query:''};
+const mobile=matchMedia('(max-width:830px)');
+let state={...defaults},mode='home',targets=[],active='',pending=false;
+const sectionRows=rows=>groups.map(([name,ids])=>[name,list(ids).filter(n=>rows.includes(n))]).filter(([,items])=>items.length);
+function matching(){
+ if(mode==='saved')return notes.filter(n=>marks.has(n.id));
+ if(mode!=='home')return notes;
+ const words=state.query.trim().split(/\s+/).map(norm).filter(Boolean);
+ return notes.filter(n=>(state.topic<0||state.topic===n.t)&&(!state.kind||kinds[state.kind]===n.kind)
+   &&words.every(w=>norm([n.title,n.words,n.summary,n.short,n.search,n.kind,cats[n.t]].join(' ')).includes(w)));
 }
-function collection(){
- return '<div class="page"><div class="en">READING GUIDE</div><h1>OpenDDE 与相关工具</h1><p class="lead">从模型输入和输出开始，逐步理解训练规模、损失函数与候选筛选。</p><div class="jump"><a href="#guide">'+icon('layers')+'工具速查</a><a href="'+library.url+'" target="_blank" rel="noopener">'+icon('doc')+'阅读完整文档</a></div>'+groups.map(([name,ids])=>'<section class="readgroup"><h2>'+name+'</h2>'+list(ids).map(n=>'<a href="#'+n.id+'">'+n.title+'</a>').join('')+'</section>').join('')+'</div>';
+function outline(sections){
+ const links=sections.map(([name,items])=>'<div class="chapter">'+name+'</div>'+items.map(n=>
+   '<a data-jump="'+n.id+'" href="#'+n.id+'" title="'+esc(n.title)+'"><span>'+n.num+'</span>'+n.short+'</a>').join('')).join('');
+ return '<aside id="outline" aria-label="阅读大纲"><div class="otitle">'+icon('book')+'阅读大纲</div>'+
+  '<button id="browse" aria-controls="chapters" aria-expanded="false">'+icon('menu')+'大纲<span id="current"></span></button>'+
+  '<div id="chapters">'+links+'<button data-top>返回顶部</button></div></aside>';
 }
-function reader(n){
- let related=notes.filter(o=>o.t===n.t&&o.id!==n.id);
- if(!related.length)related=list([2,3,4]);
- return '<div class="page"><div class="trail"><a href="#home">首页</a> / <a href="#t'+n.t+'">'+cats[n.t]+'</a> / '+n.kind+mark(n)+'</div><article><h1>'+n.title+'</h1>'+n.body+'</article><section class="readgroup"><h2>相关阅读</h2>'+related.map(o=>'<a href="#'+o.id+'">'+o.title+'</a>').join('')+'</section><a class="back" href="#reading">OpenDDE 专题目录</a></div>';
+function answer(n){
+ return '<article class="answer" id="'+n.id+'" aria-labelledby="title-'+n.id+'">'+
+  '<div class="question"><h3 id="title-'+n.id+'" tabindex="-1"><a data-jump="'+n.id+'" href="#'+n.id+'" aria-label="定位到问题 '+n.num+'">Q'+n.num+'</a>'+n.title+'</h3>'+mark(n)+'</div>'+n.body+'</article>';
+}
+function filters(){
+ const select='<label class="select"><select id="cat" aria-label="主题分类">'+['全部主题',...cats].map((v,i)=>
+  '<option value="'+(i-1)+'" '+(state.topic===i-1?'selected':'')+'>'+v+' · '+(i?notes.filter(n=>n.t===i-1).length:notes.length)+'</option>').join('')+'</select></label>';
+ return '<div class="controls">'+select+'<div class="kinds">'+kinds.map((v,i)=>'<button data-kind="'+i+'" aria-pressed="'+(state.kind===i)+'">'+v+'</button>').join('')+'</div></div>';
+}
+function guide(){
+ return '<div class="page widepage"><div class="en">MODEL DIRECTORY</div><h1>工具速查</h1><div class="jump"><a href="#reading">'+icon('book')+'OpenDDE 专题全文</a><a href="'+library.url+'">'+icon('doc')+'完整文档</a></div><article>'+library.tools+'</article><a class="back" href="#reading">阅读全部问题</a></div>';
+}
+function draw(){
+ targets=[];active='';
+ if(mode==='guide'){main.innerHTML=guide();return}
+ const rows=matching(), sections=sectionRows(rows);
+ const filtered=mode==='home'&&(state.query||state.kind||state.topic!==-1);
+ const heading=mode==='saved'?'我的收藏':filtered?(state.query?'搜索结果':cats[state.topic]||kinds[state.kind]):'OpenDDE 与相关工具';
+ const level=mode==='home'?'h2':'h1';
+ const title='<div class="readtitle"><'+level+'>'+heading+'</'+level+'><span aria-live="polite">'+rows.length+' 个问题</span>'+
+  (filtered?'<button data-reset>清除筛选</button>':mode==='saved'?'':'<a class="printview" href="'+library.url+'" target="_blank" rel="noopener">'+icon('doc')+'完整文档</a>')+'</div>';
+ const tools=mode==='home'?filters():mode==='saved'?'<p class="savedhint">收藏保存在当前浏览器中。</p>':'';
+ const content=sections.map(([name,items])=>'<section class="part"><h2>'+name+'</h2>'+items.map(answer).join('')+'</section>').join('');
+ const empty=mode==='saved'?'还没有收藏。点击问题右侧的书签即可保存。<a href="#home">浏览笔记</a>':'没有符合条件的笔记。<button data-reset>清除筛选</button>';
+ main.innerHTML='<div class="reader">'+outline(sections)+'<div class="textcol">'+title+tools+
+  (rows.length?content+'<div class="endlinks"><a href="#guide">工具速查</a><button data-top>返回顶部</button></div>':'<div class="empty">'+empty+'</div>')+'</div></div>';
+ targets=rows.map(n=>({n,el:$(n.id),link:main.querySelector('[data-jump="'+n.id+'"]')}));
+ $('outline').hidden=!rows.length;
+ if(!rows.length)main.querySelector('.textcol').style.gridColumn='1/-1';
+}
+function follow(force=false){
+ if(!targets.length)return;
+ const line=mobile.matches?94:74;
+ let chosen=targets[0];
+ for(const item of targets){
+   if(item.el.getBoundingClientRect().top>line)break;
+   chosen=item;
+ }
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-3)chosen=targets.at(-1);
+ if(!force&&active===chosen.n.id)return;
+ active=chosen.n.id;
+ const box=$('chapters');
+ box.querySelector('[aria-current]')?.removeAttribute('aria-current');
+ chosen.link.setAttribute('aria-current','location');
+ $('current').textContent=chosen.n.num+'  '+chosen.n.short;
+ if(mobile.matches&&!$('outline').classList.contains('opened'))return;
+ const r=chosen.link.getBoundingClientRect(),b=box.getBoundingClientRect();
+ if(r.top<b.top+8||r.bottom>b.bottom-8)box.scrollTop+=r.top-b.top-b.height*.38;
+}
+function scrollUpdate(){
+ if(pending)return;
+ pending=true;
+ requestAnimationFrame(()=>{pending=false;follow()});
+}
+function menu(show){
+ if(!$('outline'))return;
+ $('outline').classList.toggle('opened',show);
+ $('browse').setAttribute('aria-expanded',String(show));
+ if(show)follow(true);
+}
+function goTo(id,focus=false){
+ menu(false);
+ const el=$(id);
+ if(!el)return;
+ if(focus)$('title-'+id)?.focus({preventScroll:true});
+ el.scrollIntoView({block:'start'});follow(true);
 }
 function render(){
- const id=location.hash.slice(1),n=notes.find(n=>n.id===id);
- const selected=['reading','guide','saved'].includes(id)?id:'home';
- const home=!n&&selected==='home';
- document.title=(n?n.title:({reading:'OpenDDE 专题',guide:'工具速查',saved:'我的收藏'})[id]||'蛋白质与 AI 知识库')+' · 研记';
- $('hero').hidden=!home;mainNav(selected);$('repos').open=false;
- if(n)main.innerHTML=reader(n);
- else if(id==='reading')main.innerHTML=collection();
- else if(id==='guide')main.innerHTML='<div class="page widepage"><div class="en">MODEL DIRECTORY</div><h1>工具速查</h1><p class="lead">按输入、输出和任务比较常用模型。点击工具名可查阅论文或代码。</p><article>'+library.tools+'</article><a class="back" href="#reading">OpenDDE 专题目录</a></div>';
- else if(id==='saved')main.innerHTML='<div class="page"><div class="en">BOOKMARKS</div><h1>我的收藏</h1><p class="lead">收藏仅保存在当前浏览器。</p>'+(notes.filter(n=>marks.has(n.id)).map(entry).join('')||'<div class="empty">还没有收藏。点击笔记右侧的书签图标即可保存。<a href="#home">浏览笔记</a></div>')+'</div>';
- else{
-  state={topic:-1,kind:0,query:'',...history.state?.index};
-  if(/^t[0-3]$/.test(id)&&!history.state?.index)state.topic=Number(id[1]);
-  $s.value=state.query; index();
- }
- window.scrollTo(0,history.state?.y||0);
+ const id=location.hash.slice(1);
+ const isQuestion=notes.some(n=>n.id===id);
+ mode=isQuestion?(history.state?.scope||'reading'):['reading','saved','guide'].includes(id)?id:'home';
+ state={...defaults,...history.state?.index};
+ if(/^t[0-3]$/.test(id))state.topic=Number(id[1]);
+ if(isQuestion&&!matching().some(n=>n.id===id)){mode='reading';state={...defaults}}
+ document.title=({reading:'OpenDDE 与相关工具',guide:'工具速查',saved:'我的收藏',home:'蛋白质与 AI 知识库'})[mode]+' · 研记';
+ $('hero').hidden=mode!=='home';mainNav(mode);$('repos').open=false;$s.value=state.query;
+ draw();
+ if(isQuestion&&history.state?.y==null)goTo(id);
+ else{scrollTo(0,history.state?.y||0);follow(true)}
 }
 function update(change){
  state={...state,...change};$s.value=state.query;
- history.replaceState({index:state,y:scrollY},'', '#home');
- index();
+ history.replaceState({index:state},'','#home');draw();follow(true);
+}
+function remember(){history.replaceState({...history.state,y:scrollY},'')}
+function jump(id){
+ const target=targets.find(i=>i.n.id===id);
+ if(!target)return false;
+ if(location.hash!=='#'+id){remember();history.pushState({scope:mode,index:state},'','#'+id)}
+ goTo(id,true);return true;
+}
+function toggleMark(b){
+ const id=b.dataset.mark;
+ marks.has(id)?marks.delete(id):marks.add(id);
+ let message=marks.has(id)?'已加入收藏':'已取消收藏';
+ try{localStorage.setItem('research.saved',JSON.stringify([...marks]))}catch{message='浏览器不允许存储，收藏仅本次有效'}
+ if(mode==='saved'){const y=scrollY;history.replaceState(null,'','#saved');draw();scrollTo(0,y);follow(true)}
+ else b.outerHTML=mark(notes.find(n=>n.id===id));
+ $('toast').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',1600);
 }
 document.addEventListener('click',e=>{
- let a=e.target.closest('a'),b=e.target.closest('button');
+ const a=e.target.closest('a'),b=e.target.closest('button');
  if(!e.target.closest('details')||a)$('repos').open=false;
- if(a&&a.hash&&a.origin===location.origin&&a.pathname===location.pathname&&!e.ctrlKey&&!e.metaKey){
-   e.preventDefault();
-   history.replaceState({...history.state,y:scrollY},'');
-   history.pushState(null,'',a.hash);render();return;
+ if(!e.target.closest('#outline'))menu(false);
+ if(a&&a.hash&&a.origin===location.origin&&a.pathname===location.pathname&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+  e.preventDefault();
+  if(a.dataset.jump&&jump(a.dataset.jump))return;
+  remember();history.pushState(null,'',a.hash);render();return;
  }
  if(!b)return;
- if(b.hasAttribute('data-cat'))update({topic:Number(b.dataset.cat)});
- else if(b.hasAttribute('data-kind'))update({kind:Number(b.dataset.kind)});
- else if(b.hasAttribute('data-reset'))update({topic:-1,kind:0,query:''});
- else if(b.closest('.popular'))update({topic:-1,kind:0,query:b.textContent});
- else if(b.dataset.mark){
-   const id=b.dataset.mark;
-   marks.has(id)?marks.delete(id):marks.add(id);
-   let message=marks.has(id)?'已加入收藏':'已取消收藏';
-   try{localStorage.setItem('research.saved',JSON.stringify([...marks]))}catch{message='浏览器不允许存储，收藏仅本次有效'}
-   if(location.hash==='#saved'){const y=scrollY;render();scrollTo(0,y)}
-   else b.outerHTML=mark(notes.find(n=>n.id===id));
-   $('toast').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',1700);
+ if(b.id==='browse')menu(b.getAttribute('aria-expanded')!=='true');
+ else if(b.hasAttribute('data-top')){
+   menu(false);history.replaceState({index:state},'','#'+mode);scrollTo(0,0);follow(true);
  }
+ else if(b.hasAttribute('data-kind'))update({kind:Number(b.dataset.kind)});
+ else if(b.hasAttribute('data-reset'))update(defaults);
+ else if(b.closest('.popular'))update({...defaults,query:b.textContent});
+ else if(b.dataset.mark)toggleMark(b);
 });
+main.onchange=e=>{if(e.target.id==='cat')update({topic:Number(e.target.value)})};
 $s.oninput=()=>update({query:$s.value});
 $s.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){$s.blur();main.scrollIntoView({block:'start'})}};
 document.onkeydown=e=>{
- if(e.key==='Escape')$('repos').open=false;
+ if(e.key==='Escape'){$('repos').open=false;menu(false)}
  if(e.key==='/'&&e.target!==$s&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-  e.preventDefault();if($('hero').hidden){history.pushState(null,'','#home');render()}$s.focus();$s.select();
+   e.preventDefault();menu(false);
+   if(mode!=='home'){remember();history.pushState(null,'','#home');render()}
+   $s.focus();$s.select();
  }
 };
 history.scrollRestoration='manual';
 window.addEventListener('popstate',render);
+window.addEventListener('scroll',scrollUpdate,{passive:true});
+window.addEventListener('resize',()=>{menu(false);follow(true)});
+window.addEventListener('load',()=>{if(!history.state?.y&&targets.some(t=>'#'+t.n.id===location.hash))goTo(location.hash.slice(1));else follow(true)});
 render();
