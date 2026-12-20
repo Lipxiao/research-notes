@@ -66,7 +66,7 @@ const shortNames=[
 ];
 notes.forEach((n,i)=>{n.short=shortNames[i];n.num=String(i+1).padStart(2,'0')});
 const defaults={topic:-1,kind:0,query:''};
-const mobile=matchMedia('(max-width:830px)');
+const mobile=matchMedia('(max-width:559px)');
 let state={...defaults},mode='home',targets=[],active='',pending=false;
 const sectionRows=rows=>groups.map(([name,ids])=>[name,list(ids).filter(n=>rows.includes(n))]).filter(([,items])=>items.length);
 function matching(){
@@ -78,9 +78,9 @@ function matching(){
 }
 function outline(sections){
  const links=sections.map(([name,items])=>'<div class="chapter">'+name+'</div>'+items.map(n=>
-   '<a data-jump="'+n.id+'" href="#'+n.id+'" title="'+esc(n.title)+'"><span>'+n.num+'</span>'+n.short+'</a>').join('')).join('');
+   '<a data-jump="'+n.id+'" href="#'+n.id+'" aria-label="'+n.num+' '+esc(n.short)+'" title="'+esc(n.title)+'"><span>'+n.num+'</span><span class="label">'+n.short+'</span></a>').join('')).join('');
  return '<aside id="outline" aria-label="阅读大纲"><div class="otitle">'+icon('book')+'阅读大纲</div>'+
-  '<button id="browse" aria-controls="chapters" aria-expanded="false">'+icon('menu')+'大纲<span id="current"></span></button>'+
+  '<button id="browse" title="展开或收起大纲" aria-label="展开或收起阅读大纲" aria-controls="chapters" aria-expanded="false">'+icon('menu')+'<span>阅读大纲</span></button>'+
   '<div id="chapters">'+links+'<button data-top>返回顶部</button></div></aside>';
 }
 function answer(n){
@@ -97,6 +97,7 @@ function guide(){
 }
 function draw(){
  targets=[];active='';
+ document.body.classList.toggle('with-outline',mode!=='guide'&&matching().length>0);
  if(mode==='guide'){main.innerHTML=guide();return}
  const rows=matching(), sections=sectionRows(rows);
  const filtered=mode==='home'&&(state.query||state.kind||state.topic!==-1);
@@ -115,20 +116,19 @@ function draw(){
 }
 function follow(force=false){
  if(!targets.length)return;
- const line=mobile.matches?94:74;
+ const line=document.querySelector('header').getBoundingClientRect().bottom+76;
  let chosen=targets[0];
  for(const item of targets){
    if(item.el.getBoundingClientRect().top>line)break;
    chosen=item;
  }
- if(innerHeight+scrollY>=document.documentElement.scrollHeight-3)chosen=targets.at(-1);
+ if(scrollY>0&&innerHeight+scrollY>=document.documentElement.scrollHeight-3)chosen=targets.at(-1);
  if(!force&&active===chosen.n.id)return;
  active=chosen.n.id;
  const box=$('chapters');
  box.querySelector('[aria-current]')?.removeAttribute('aria-current');
  chosen.link.setAttribute('aria-current','location');
- $('current').textContent=chosen.n.num+'  '+chosen.n.short;
- if(mobile.matches&&!$('outline').classList.contains('opened'))return;
+
  const r=chosen.link.getBoundingClientRect(),b=box.getBoundingClientRect();
  if(r.top<b.top+8||r.bottom>b.bottom-8)box.scrollTop+=r.top-b.top-b.height*.38;
 }
@@ -138,10 +138,11 @@ function scrollUpdate(){
  requestAnimationFrame(()=>{pending=false;follow()});
 }
 function menu(show){
- if(!$('outline'))return;
+ if(!$('outline')||$('outline').classList.contains('opened')===show)return;
+ if(show&&!mobile.matches)return;
  $('outline').classList.toggle('opened',show);
  $('browse').setAttribute('aria-expanded',String(show));
- if(show)follow(true);
+ follow(true);
 }
 function goTo(id,focus=false){
  menu(false);
